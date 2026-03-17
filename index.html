@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>حزورة وفزورة</title>
+    
+    <!-- External Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background: radial-gradient(circle, #2e1065 0%, #1e1b4b 100%);
+            color: white;
+            margin: 0;
+            overflow: hidden;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Floating Emojis Logic */
+        .emoji-bg {
+            position: absolute;
+            font-size: 2rem;
+            user-select: none;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0;
+            animation: floatUp 5s linear forwards;
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(110vh) rotate(0deg) scale(0.5);
+                opacity: 0;
+            }
+            20% { opacity: 0.4; }
+            80% { opacity: 0.4; }
+            100% {
+                transform: translateY(-10vh) rotate(360deg) scale(1.2);
+                opacity: 0;
+            }
+        }
+
+        .wheel-container {
+            position: relative;
+            width: min(80vw, 320px);
+            height: min(80vw, 320px);
+            margin: 10px auto;
+        }
+
+        #wheelCanvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            box-shadow: 0 0 40px rgba(0,0,0,0.5);
+            border: 5px solid #f59e0b;
+        }
+
+        .pointer {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 30px;
+            z-index: 20;
+        }
+
+        .hidden { display: none !important; }
+
+        .custom-glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .modal-enter { transform: scale(0); transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .modal-show { transform: scale(1); }
+    </style>
+</head>
+<body>
+
+    <!-- Container for background emojis -->
+    <div id="emojiContainer" class="fixed inset-0 pointer-events-none overflow-hidden z-0"></div>
+
+    <div id="app" class="relative z-10 h-full flex flex-col p-6">
+        
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-4 min-h-[50px]">
+            <button id="mainSettingsBtn" onclick="openSettings()" class="bg-white/10 p-3 rounded-full border border-white/20 hover:bg-white/20 transition-all active:scale-90">
+                <i class="fas fa-cog text-xl text-amber-400"></i>
+            </button>
+            <div id="navButtons" class="hidden flex gap-2">
+                <button onclick="goToScreen('mode')" class="bg-white/10 px-4 py-2 rounded-full text-sm font-bold border border-white/20">
+                    <i class="fas fa-home ml-1"></i> الرئيسية
+                </button>
+            </div>
+        </div>
+
+        <div class="flex-grow relative">
+            <!-- 1. Mode Selection -->
+            <div id="modeScreen" class="absolute inset-0 flex flex-col items-center justify-center">
+                <h1 class="text-5xl font-black text-amber-500 mb-2 text-center">حزورة وفزورة</h1>
+                <p class="text-amber-100/70 mb-12 font-bold text-center">اختر النمط المفضل لديك</p>
+                <div class="grid gap-4 w-full max-w-sm">
+                    <button onclick="selectMode('truth_dare')" class="bg-orange-500 p-5 rounded-2xl shadow-xl flex items-center gap-4 border-b-4 border-orange-700 active:translate-y-1">
+                        <i class="fas fa-balance-scale text-2xl"></i>
+                        <span class="text-xl font-bold">صراحة أو جرأة</span>
+                    </button>
+                    <button onclick="selectMode('commands')" class="bg-indigo-600 p-5 rounded-2xl shadow-xl flex items-center gap-4 border-b-4 border-indigo-800 active:translate-y-1">
+                        <i class="fas fa-crown text-2xl"></i>
+                        <span class="text-xl font-bold">أوامر ملكية</span>
+                    </button>
+                    <button onclick="selectMode('wrong_answer')" class="bg-emerald-600 p-5 rounded-2xl shadow-xl flex items-center gap-4 border-b-4 border-emerald-800 active:translate-y-1">
+                        <i class="fas fa-times-circle text-2xl"></i>
+                        <span class="text-xl font-bold">جاوب خطأ (فريقين)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Player Entry -->
+            <div id="playerScreen" class="absolute inset-0 hidden flex flex-col items-center justify-center">
+                <div class="custom-glass p-8 rounded-[2.5rem] w-full max-w-sm text-center">
+                    <h2 id="modeTitle" class="text-2xl font-black text-amber-400 mb-6">النمط</h2>
+                    <div class="flex gap-2 mb-6 text-right">
+                        <input type="text" id="playerName" placeholder="اسم اللاعب..." class="flex-grow p-4 rounded-2xl bg-white/10 border border-white/20 text-white focus:outline-none focus:border-amber-400">
+                        <button onclick="addPlayer()" class="bg-amber-500 px-6 rounded-2xl font-bold text-white">إضافة</button>
+                    </div>
+                    <div id="playersList" class="flex flex-wrap gap-2 mb-8 min-h-[100px] justify-center overflow-y-auto max-h-40"></div>
+                    <button id="startBtn" onclick="startGame()" disabled class="w-full bg-gray-600 text-white py-4 rounded-2xl font-black text-xl">ابدأ اللعب</button>
+                </div>
+            </div>
+
+            <!-- 3. Game Screen -->
+            <div id="gameScreen" class="absolute inset-0 hidden flex flex-col items-center justify-between py-4">
+                <div id="scoreBoard" class="hidden w-full flex justify-around mb-2">
+                    <div class="bg-red-500/80 px-6 py-2 rounded-2xl text-center border-2 border-red-300">
+                        <div class="text-xs font-bold">الفريق الأحمر</div>
+                        <div id="scoreRed" class="text-2xl font-black">0</div>
+                    </div>
+                    <div class="bg-blue-500/80 px-6 py-2 rounded-2xl text-center border-2 border-blue-300">
+                        <div class="text-xs font-bold">الفريق الأزرق</div>
+                        <div id="scoreBlue" class="text-2xl font-black">0</div>
+                    </div>
+                </div>
+
+                <div class="text-center">
+                    <h3 id="activeModeName" class="text-amber-400 font-bold text-lg mb-1">النمط</h3>
+                    <p id="turnInfo" class="text-white/60">اضغط للتدوير!</p>
+                </div>
+                
+                <div class="wheel-container">
+                    <svg class="pointer" viewBox="0 0 100 100"><path d="M50 100 L20 20 L80 20 Z" fill="#f59e0b" stroke="white" stroke-width="5"/></svg>
+                    <canvas id="wheelCanvas" width="500" height="500"></canvas>
+                </div>
+
+                <button id="spinBtn" onclick="spinWheel()" class="w-full max-w-xs bg-gradient-to-b from-amber-400 to-amber-600 text-white py-6 rounded-3xl font-black text-2xl shadow-[0_10px_0_rgb(180,83,9)] active:translate-y-2 transition-transform">
+                    دوران نفاث ⚡🚀
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/80 z-[200] flex items-center justify-center p-6 hidden">
+        <div id="settingsContent" class="bg-white text-gray-900 w-full max-w-xs rounded-[2.5rem] p-8 text-center shadow-2xl scale-0 transition-transform">
+            <h3 class="text-2xl font-black mb-6">إعدادات اللعبة</h3>
+            <div class="flex flex-col gap-4">
+                <button onclick="resetScores()" class="w-full bg-blue-100 text-blue-600 py-4 rounded-2xl font-bold">تصفير النقاط</button>
+                <button onclick="clearAllData()" class="w-full bg-red-100 text-red-600 py-4 rounded-2xl font-bold">مسح جميع اللاعبين</button>
+                <hr>
+                <button onclick="closeSettings()" class="bg-gray-800 text-white py-4 rounded-2xl font-black text-lg">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="choiceModal" class="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-6 hidden">
+        <div class="bg-white text-gray-900 w-full max-w-xs rounded-[3rem] p-10 text-center shadow-2xl modal-enter" id="choiceContent">
+            <h3 id="winnerName" class="text-3xl font-black mb-8 text-amber-600">اللاعب</h3>
+            <div class="grid gap-4">
+                <button onclick="selectAction('truth')" class="w-full bg-blue-500 text-white py-5 rounded-2xl font-black text-xl">الصراحة</button>
+                <button onclick="selectAction('dare')" class="w-full bg-red-500 text-white py-5 rounded-2xl font-black text-xl">الجرأة</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="resultModal" class="fixed inset-0 bg-black/95 z-[110] flex items-center justify-center p-6 hidden">
+        <div id="resultContent" class="bg-white text-gray-900 w-full max-w-xs rounded-[3rem] p-10 text-center modal-enter">
+            <div id="teamTag" class="inline-block px-4 py-1 rounded-full text-white text-sm font-bold mb-4">فريق</div>
+            <h3 id="resultPlayer" class="text-2xl font-black mb-2">الاسم</h3>
+            <p id="challengeText" class="text-xl text-gray-700 font-bold mb-8">التحدي</p>
+            <div id="scoreControls" class="hidden grid grid-cols-2 gap-4">
+                <button onclick="adjustScore(1)" class="bg-green-500 text-white py-4 rounded-2xl font-bold">صح (+1)</button>
+                <button onclick="adjustScore(-1)" class="bg-red-500 text-white py-4 rounded-2xl font-bold">خطأ (-1)</button>
+            </div>
+            <button id="closeResultBtn" onclick="closeModal()" class="w-full bg-indigo-500 text-white py-4 rounded-2xl font-black text-xl mt-4">إغلاق</button>
+        </div>
+    </div>
+
+    <script>
+        const challenges = {
+            ar: {
+                truth: ["أكثر شيء تندم عليه؟", "من هو الشخص الذي تحبه بالسر؟", "هل كذبت اليوم؟", "أغرب عادة تقوم بها؟", "لو كنت حيواناً، ماذا ستكون؟", "من هو قدوتك في الحياة؟", "موقف محرج حدث لك في المدرسة؟"],
+                dare: ["ارقص بدون موسيقى!", "تحدث بلهجة مختلفة!", "قم بعمل 10 تمارين ضغط!", "قل نكتة بايخة!", "قلد صوت حيوان يختاره الفريق الآخر!", "اخرج واصرخ أنا بطل!", "دع شخصاً يرسل رسالة من هاتفك!"],
+                commands: ["أمر: احضر ماء للجميع.", "أمر: قلد صوت قطة لـ 30 ثانية.", "أمر: اصمت تماماً لدورة كاملة.", "أمر: قف على قدم واحدة لدقيقة.", "أمر: البس قميصك بالمقلوب."],
+                wrong_answer: ["ما لون السماء؟", "كم عدد أصابع اليد؟", "ما هو عكس كلمة 'كبير'؟", "ما اسم هذا الكوكب؟", "كم 1 + 1؟", "ماذا يفرز النحل؟", "أين تقع مكة؟", "ما طعم السكر؟", "ما لون العشب؟", "هل السمك يعيش في الهواء؟"]
+            }
+        };
+
+        const emojis = ["😂", "🤣", "😆", "✨", "🔥", "🎉"];
+        let players = JSON.parse(localStorage.getItem('game_players')) || [];
+        let scores = JSON.parse(localStorage.getItem('game_scores')) || { red: 0, blue: 0 };
+        let teams = { red: [], blue: [] };
+        let currentMode = '';
+        let isSpinning = false;
+        let startAngle = 0;
+        let arc = 0;
+        let spinAngleStart = 0;
+        let spinTimeTotal = 0;
+        let spinTime = 0;
+        let lastWinnerIndex = -1;
+
+        // Background Animation Logic
+        function createEmoji() {
+            const container = document.getElementById('emojiContainer');
+            const emoji = document.createElement('div');
+            emoji.className = 'emoji-bg';
+            emoji.innerText = emojis[Math.floor(Math.random() * emojis.length)];
+            
+            const startX = Math.random() * 100;
+            emoji.style.left = startX + 'vw';
+            
+            const duration = 4 + Math.random() * 4;
+            emoji.style.animationDuration = duration + 's';
+            
+            container.appendChild(emoji);
+            
+            setTimeout(() => {
+                emoji.remove();
+            }, duration * 1000);
+        }
+
+        setInterval(createEmoji, 1500);
+
+        function saveData() {
+            localStorage.setItem('game_players', JSON.stringify(players));
+            localStorage.setItem('game_scores', JSON.stringify(scores));
+        }
+
+        function goToScreen(screen) {
+            ['mode', 'player', 'game'].forEach(s => document.getElementById(s + 'Screen').classList.add('hidden'));
+            document.getElementById(screen + 'Screen').classList.remove('hidden');
+            document.getElementById('navButtons').classList.toggle('hidden', screen === 'mode');
+            if (screen === 'player') updatePlayersUI();
+        }
+
+        function selectMode(mode) {
+            currentMode = mode;
+            const modeMap = { 'truth_dare': 'صراحة أو جرأة', 'commands': 'أوامر ملكية', 'wrong_answer': 'جاوب خطأ' };
+            document.getElementById('modeTitle').innerText = modeMap[mode];
+            document.getElementById('activeModeName').innerText = modeMap[mode];
+            goToScreen('player');
+        }
+
+        function addPlayer() {
+            const nameInput = document.getElementById('playerName');
+            const name = nameInput.value.trim();
+            if (name && !players.includes(name)) {
+                players.push(name);
+                nameInput.value = '';
+                saveData();
+                updatePlayersUI();
+            }
+        }
+
+        function updatePlayersUI() {
+            const list = document.getElementById('playersList');
+            list.innerHTML = players.map((p, i) => `
+                <div class="bg-white/20 px-4 py-2 rounded-full flex gap-2 border border-white/30 font-bold items-center">
+                    ${p}
+                    <button onclick="removePlayer(${i})" class="text-red-400 text-xl leading-none">&times;</button>
+                </div>
+            `).join('');
+            
+            const startBtn = document.getElementById('startBtn');
+            const canStart = players.length >= 2;
+            startBtn.disabled = !canStart;
+            startBtn.className = canStart 
+                ? 'w-full bg-amber-500 text-white py-4 rounded-2xl font-black text-xl shadow-lg' 
+                : 'w-full bg-gray-600 text-white py-4 rounded-2xl font-black text-xl';
+        }
+
+        function removePlayer(index) {
+            players.splice(index, 1);
+            saveData();
+            updatePlayersUI();
+        }
+
+        function startGame() {
+            if (currentMode === 'wrong_answer') {
+                teams = { red: [], blue: [] };
+                let shuffled = [...players].sort(() => Math.random() - 0.5);
+                shuffled.forEach((p, i) => {
+                    if (i % 2 === 0) teams.red.push(p);
+                    else teams.blue.push(p);
+                });
+                document.getElementById('scoreBoard').classList.remove('hidden');
+                updateScoreUI();
+            } else {
+                document.getElementById('scoreBoard').classList.add('hidden');
+            }
+            
+            arc = Math.PI / (players.length / 2);
+            goToScreen('game');
+            drawWheel();
+        }
+
+        function drawWheel() {
+            const canvas = document.getElementById("wheelCanvas");
+            if (!canvas) return;
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, 500, 500);
+            
+            let fontSize = 24;
+            if (players.length > 8) fontSize = 20;
+            if (players.length > 12) fontSize = 16;
+            if (players.length > 16) fontSize = 12;
+
+            players.forEach((player, i) => {
+                const angle = startAngle + i * arc;
+                if (currentMode === 'wrong_answer') {
+                    ctx.fillStyle = teams.red.includes(player) ? '#ef4444' : '#3b82f6';
+                } else {
+                    const colors = ["#f59e0b", "#ef4444", "#3b82f6", "#10b981", "#a855f7", "#ec4899"];
+                    ctx.fillStyle = colors[i % colors.length];
+                }
+                
+                ctx.beginPath();
+                ctx.arc(250, 250, 230, angle, angle + arc, false);
+                ctx.arc(250, 250, 40, angle + arc, angle, true);
+                ctx.fill();
+                ctx.strokeStyle = "rgba(255,255,255,0.3)";
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.fillStyle = "white";
+                ctx.font = `bold ${fontSize}px Tajawal`;
+                ctx.translate(250 + Math.cos(angle + arc / 2) * 160, 250 + Math.sin(angle + arc / 2) * 160);
+                ctx.rotate(angle + arc / 2 + Math.PI / 2);
+                ctx.textAlign = "center";
+                
+                let displayName = player;
+                if (player.length > 8 && players.length > 10) displayName = player.substring(0, 6) + '..';
+                
+                ctx.fillText(displayName, 0, 0);
+                ctx.restore();
+            });
+        }
+
+        function spinWheel() {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinAngleStart = Math.random() * 50 + 50;
+            spinTime = 0;
+            spinTimeTotal = Math.random() * 3000 + 4000;
+            rotateWheel();
+        }
+
+        function rotateWheel() {
+            spinTime += 30;
+            if (spinTime >= spinTimeTotal) {
+                isSpinning = false;
+                calculateWinner();
+                return;
+            }
+            const ratio = spinTime / spinTimeTotal;
+            const easeOut = 1 - Math.pow(ratio, 4);
+            startAngle += (spinAngleStart * easeOut * Math.PI / 180);
+            drawWheel();
+            setTimeout(rotateWheel, 30);
+        }
+
+        function calculateWinner() {
+            const degrees = (startAngle * 180 / Math.PI + 90);
+            const index = Math.floor((360 - (degrees % 360)) / (arc * 180 / Math.PI));
+            lastWinnerIndex = (index + players.length) % players.length;
+            const winner = players[lastWinnerIndex];
+            
+            if (currentMode === 'truth_dare') {
+                document.getElementById('winnerName').innerText = winner;
+                document.getElementById('choiceModal').classList.remove('hidden');
+                setTimeout(() => document.getElementById('choiceContent').classList.add('modal-show'), 10);
+            } else {
+                showResult(winner, currentMode);
+            }
+        }
+
+        function showResult(name, type) {
+            const list = challenges.ar[type];
+            document.getElementById('resultPlayer').innerText = name;
+            document.getElementById('challengeText').innerText = list[Math.floor(Math.random() * list.length)];
+            
+            const teamTag = document.getElementById('teamTag');
+            const scoreControls = document.getElementById('scoreControls');
+            const closeBtn = document.getElementById('closeResultBtn');
+
+            if (currentMode === 'wrong_answer') {
+                const isRed = teams.red.includes(name);
+                teamTag.innerText = isRed ? "الفريق الأحمر" : "الفريق الأزرق";
+                teamTag.className = `inline-block px-4 py-1 rounded-full text-white text-sm font-bold mb-4 ${isRed ? 'bg-red-500' : 'bg-blue-500'}`;
+                teamTag.classList.remove('hidden');
+                scoreControls.classList.remove('hidden');
+                closeBtn.classList.add('hidden');
+            } else {
+                teamTag.classList.add('hidden');
+                scoreControls.classList.add('hidden');
+                closeBtn.classList.remove('hidden');
+            }
+
+            document.getElementById('choiceModal').classList.add('hidden');
+            document.getElementById('resultModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('resultContent').classList.add('modal-show'), 10);
+        }
+
+        function adjustScore(val) {
+            const winner = players[lastWinnerIndex];
+            if (teams.red.includes(winner)) scores.red += val;
+            else scores.blue += val;
+            saveData();
+            updateScoreUI();
+            closeModal();
+        }
+
+        function updateScoreUI() {
+            document.getElementById('scoreRed').innerText = scores.red;
+            document.getElementById('scoreBlue').innerText = scores.blue;
+        }
+
+        function resetScores() {
+            scores = { red: 0, blue: 0 };
+            saveData();
+            updateScoreUI();
+            closeSettings();
+        }
+
+        function clearAllData() {
+            localStorage.clear();
+            players = [];
+            scores = { red: 0, blue: 0 };
+            location.reload();
+        }
+
+        function closeModal() {
+            document.getElementById('resultContent').classList.remove('modal-show');
+            setTimeout(() => document.getElementById('resultModal').classList.add('hidden'), 200);
+        }
+
+        function openSettings() {
+            document.getElementById('settingsModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('settingsContent').classList.add('scale-100'), 10);
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsContent').classList.remove('scale-100');
+            setTimeout(() => document.getElementById('settingsModal').classList.add('hidden'), 300);
+        }
+
+        function selectAction(type) { 
+            showResult(document.getElementById('winnerName').innerText, type); 
+        }
+
+        window.onload = () => { updatePlayersUI(); };
+    </script>
+</body>
+</html>
